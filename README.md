@@ -164,7 +164,7 @@ cancelled after its check, including failures, unless failed-VM retention is
 explicitly enabled below. There are no reinstalls.
 
 Run locally from this checkout: `.envrc` loads the test-account token from
-`infra/gigahost/dev/api-token`. The matrix needs its own opt-in, so ordinary
+`gigahost/test/api-token`. The matrix needs its own opt-in, so ordinary
 acceptance runs and CI skip it. Save Go's JSON test events to compare runs:
 
 ```sh
