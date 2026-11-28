@@ -146,7 +146,7 @@ $ nix run .#test       # unit tests (both modules, race + -short)
 $ nix run .#lint       # golangci-lint
 $ nix run .#fmt        # gofumpt + golangci-lint --fix
 $ nix run .#tidy       # go mod tidy
-$ nix build .#gigahost # build the CLI
+$ nix build           # build the CLI
 
 # Live tests against the API (need GIGAHOST_TOKEN):
 $ nix run .#test-acc   # Terraform acceptance tests (TF_ACC, via OpenTofu)

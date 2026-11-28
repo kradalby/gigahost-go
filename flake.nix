@@ -1,121 +1,67 @@
 {
   description = "gigahost-go: Go API client, CLI and Terraform provider for gigahost.no";
 
+  # Pins live in .tack/pins.toml (`recomposable = true`); these placeholders
+  # only let plain flakes `follows` them (manic-systems/tack#260).
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    flake-utils.url = "github:numtide/flake-utils";
-    flake-checks.url = "github:kradalby/flake-checks";
-    flake-checks.inputs.nixpkgs.follows = "nixpkgs";
-    flake-checks.inputs.flake-utils.follows = "flake-utils";
+    empty = {
+      url = "file+https://raw.githubusercontent.com/NixOS/nixpkgs/619c39f6eac5d1ed6b8f073a9414baf7034b2356/nixos/tests/empty-file";
+      flake = false;
+    };
+    nixpkgs.follows = "empty";
+    go.follows = "empty";
+    flake-utils.follows = "empty";
   };
 
   outputs =
-    {
-      self,
-      nixpkgs,
-      flake-utils,
-      flake-checks,
-      ...
-    }:
+    { self, ... }@args:
     let
-      version = self.shortRev or self.dirtyShortRev or "dev";
-      commitHash = self.rev or self.dirtyRev or "dirty";
-      # Root module vendor hash. Shared between the overlay package and the
-      # flake-checks `common` so it lives in one place. Recompute after
-      # go.mod / go.sum changes (`nix-vendor-sri` in the devShell).
-      # proxyVendor keeps the replaced ./client module out of the hash, so
-      # client edits do not change it.
-      rootVendorHash = "sha256-PqTJRp0iVl11dlyo6iEjNtgPPgFDqXfxGFQ5ra/2iFk=";
+      inputs = (import ./.tack) {
+        overrides = args.tackOverrides or { };
+        flakeInputs = args;
+      };
+      inherit (inputs) nixpkgs flake-utils kranix;
+      kn = kranix.lib;
+      callApp = pkgs: kn.callGoApp pkgs inputs.go ./package.nix { };
+      common = pkgs: {
+        inherit pkgs;
+        root = ./.;
+        pname = "gigahost";
+        inherit (callApp pkgs) vendorHash proxyVendor;
+        goSource = inputs.go;
+        package = callApp pkgs;
+        # Archived evidence: its .go copies are not part of the module.
+        excludeSrc = [ ./docs ];
+        # The root go.mod replaces the client module with ./client.
+        extraSrc = [ ./client/go.mod ];
+      };
     in
     {
-      overlays.default =
-        _: prev:
-        let
-          pkgs = nixpkgs.legacyPackages.${prev.stdenv.hostPlatform.system};
-          buildGo = pkgs.buildGoLatestModule;
-        in
-        {
-          gigahost = buildGo {
-            pname = "gigahost";
-            inherit version;
-            src = pkgs.lib.cleanSource self;
-
-            subPackages = [ "cmd/gigahost" ];
-
-            vendorHash = rootVendorHash;
-            proxyVendor = true;
-
-            ldflags = [
-              "-s"
-              "-w"
-              "-X main.version=${version}"
-              "-X main.commit=${commitHash}"
-            ];
-
-            # The offline suite is the whole test suite here: the acceptance
-            # and e2e tests self-skip without TF_ACC and a token.
-            checkFlags = [ ];
-
-            meta = {
-              description = "Go API client and CLI for gigahost.no";
-              homepage = "https://github.com/kradalby/gigahost-go";
-              license = pkgs.lib.licenses.bsd3;
-              mainProgram = "gigahost";
-            };
-          };
-
-          # Re-build common Go dev tools against the latest Go so everything
-          # agrees on a single Go version. golangci-lint and gopls already
-          # track it upstream, so they need no override.
-          gotestsum = prev.gotestsum.override { buildGoModule = buildGo; };
-          gotests = prev.gotests.override { buildGoModule = buildGo; };
-          gofumpt = prev.gofumpt.override { buildGoModule = buildGo; };
-          gotools = prev.gotools.override { buildGoModule = buildGo; };
-        };
+      overlays.default = final: _: { gigahost = callApp final; };
     }
     # Not eachDefaultSystem: it still lists x86_64-darwin, which nixpkgs
     # 26.11 dropped, so evaluating any output for it throws.
     // flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ] (
       system:
       let
-        pkgs = import nixpkgs {
-          overlays = [ self.overlays.default ];
-          inherit system;
-        };
+        pkgs = nixpkgs.legacyPackages.${system};
 
-        # flake-checks: cache-friendly Go gate checks.
-        fc = flake-checks.lib;
+        common' = common pkgs;
+        tools = kn.goDevTools common';
 
-        common = {
-          inherit pkgs version;
-          root = ./.;
-          pname = "gigahost";
-          vendorHash = rootVendorHash;
-          proxyVendor = true;
-          goPkg = pkgs.go_latest;
-          # client/*_test.go decode fixtures from client/testdata.
-          # client/go.mod: the root go.mod replaces the client module with ./client.
-          # Archived evidence: its .go copies are not part of the module.
-          excludeSrc = [ ./docs ];
-          extraSrc = [
-            ./client/testdata
-            ./client/go.mod
-          ];
-        };
-
-        buildDeps = with pkgs; [
-          git
-          go_latest
+        buildDeps = [
+          pkgs.git
+          tools.go
         ];
 
         devDeps =
           with pkgs;
           buildDeps
           ++ [
-            # Go tooling built against the latest Go
-            golangci-lint
-            gofumpt
-            gopls
+            # Go tooling built on the pinned Go
+            tools.golangci-lint
+            tools.gofumpt
+            tools.gopls
             gotestsum
             gotests
             goreleaser
@@ -163,43 +109,40 @@
           shellHook = ''
             export PATH="$PWD/result/bin:$PATH"
             export CGO_ENABLED=0
-            # Never fetch a toolchain. A go.mod ahead of nixpkgs' Go must be a
+            # Never fetch a toolchain. A go.mod ahead of the pinned Go must be a
             # clear error, not a silent download from go.dev outside the store.
             export GOTOOLCHAIN=local
           '';
         };
 
-        formatter = fc.formatter common;
+        formatter = kn.formatter common';
 
         # Go CI gate, one job per check (see .github/workflows).
         # ./... stops at the nested client module, so each check names it.
         checks = {
-          build = fc.goBuild (common // { subPackages = [ "cmd/gigahost" ]; });
-          gotest = fc.goTest (
-            common
+          build = common'.package;
+          gotest = kn.goTest (
+            common'
             // {
               goRace = true;
               testPackages = "./... github.com/kradalby/gigahost-go/client/...";
             }
           );
-          golangci-lint = fc.goLint (
-            common
+          golangci-lint = kn.goLint (
+            common'
             // {
               golangciLint = pkgs.writeShellScriptBin "golangci-lint" ''
                 set -e
-                ${pkgs.golangci-lint}/bin/golangci-lint "$@"
+                ${tools.golangci-lint}/bin/golangci-lint "$@"
                 cd client
-                ${pkgs.golangci-lint}/bin/golangci-lint "$@"
+                ${tools.golangci-lint}/bin/golangci-lint "$@"
               '';
             }
           );
-          formatting = fc.goFormat common;
+          formatting = kn.goFormat common';
         };
 
-        packages = {
-          inherit (pkgs) gigahost;
-          default = pkgs.gigahost;
-        };
+        packages.default = common'.package;
 
         # Workflow apps replace the Makefile: `nix run .#test`, `.#lint`, etc.
         # Each runs in the caller's working directory with the pinned dev
@@ -226,8 +169,7 @@
               drv: flake-utils.lib.mkApp { inherit drv; } // { meta = { inherit (drv.meta) description; }; };
           in
           {
-            gigahost = pkgApp pkgs.gigahost;
-            default = pkgApp pkgs.gigahost;
+            default = pkgApp common'.package;
 
             test = mkApp "test" "Run the unit tests with -race" ''
               go test -race ./... github.com/kradalby/gigahost-go/client/...
