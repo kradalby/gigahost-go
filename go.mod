@@ -1,6 +1,6 @@
 module github.com/kradalby/gigahost-go
 
-go 1.27
+go 1.27.4
 
 require (
 	github.com/hashicorp/go-version v1.9.0
