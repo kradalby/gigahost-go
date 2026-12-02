@@ -115,6 +115,44 @@ func TestServersListFractionalRAM(t *testing.T) {
 	}
 }
 
+func TestServersPowerState(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name      string
+		body      string
+		wantOn    bool
+		wantKnown bool
+	}{
+		{"meta on", `{"meta":{"status":200,"powerstate":true,"timestamp":1796229987},"data":[]}`, true, true},
+		{"meta off", `{"meta":{"status":200,"powerstate":false,"timestamp":1796229987},"data":[]}`, false, true},
+		{"meta unknown", `{"meta":{"status":200,"powerstate":-1,"timestamp":1796229987},"data":[]}`, false, false},
+		{"top level", `{"meta":{"status":200},"powerstate":"1","timestamp":1796229987}`, true, true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, c := newServerAndClient(t)
+			srv.Expect("GET", "/servers/1/powerstate").Respond(http.StatusOK, tc.body)
+
+			state, err := c.Servers.GetPowerState(context.Background(), "1")
+			if err != nil {
+				t.Fatalf("GetPowerState: %v", err)
+			}
+
+			if state.PowerState != tc.wantOn || state.Known != tc.wantKnown {
+				t.Errorf("got on=%v known=%v, want on=%v known=%v", state.PowerState, state.Known, tc.wantOn, tc.wantKnown)
+			}
+
+			if !state.Timestamp.Equal(time.Unix(1796229987, 0)) {
+				t.Errorf("Timestamp = %v", state.Timestamp)
+			}
+		})
+	}
+}
+
 func TestServersPowerLifecycle(t *testing.T) {
 	t.Parallel()
 

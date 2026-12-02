@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"net/url"
 	"time"
@@ -9,30 +10,50 @@ import (
 
 // PowerState is the response from /servers/{id}/powerstate.
 //
-// The API puts `powerstate` and `timestamp` at the top level of the
-// response body rather than inside `data`, so we decode without
-// envelope stripping.
+// The live API puts `powerstate` and `timestamp` in `meta` with an empty
+// `data`; older responses had them at the top level, so both are read.
+// The value is true/false, or -1 when the API cannot tell.
 type PowerState struct {
 	PowerState bool
-	Timestamp  time.Time
+	// Known is false when the API reported the state as unknown (-1).
+	Known     bool
+	Timestamp time.Time
 }
 
-// UnmarshalJSON handles the flat structure and unix timestamp.
+// UnmarshalJSON handles both payload placements and the mixed-type value.
 func (p *PowerState) UnmarshalJSON(data []byte) error {
-	type raw struct {
-		Success    bool        `json:"success"`
-		Meta       Meta        `json:"meta"`
-		PowerState bool        `json:"powerstate"`
-		Timestamp  apiUnixTime `json:"timestamp"`
+	type fields struct {
+		PowerState jsontext.Value `json:"powerstate"`
+		Timestamp  apiUnixTime    `json:"timestamp"`
 	}
 
-	var r raw
+	var r struct {
+		fields
+
+		Meta fields `json:"meta"`
+	}
 	if err := unmarshalJSON(data, &r); err != nil {
 		return err
 	}
 
-	p.PowerState = r.PowerState
-	p.Timestamp = time.Time(r.Timestamp)
+	f := r.fields
+	if len(f.PowerState) == 0 {
+		f = r.Meta
+	}
+
+	*p = PowerState{Timestamp: time.Time(f.Timestamp)}
+
+	if len(f.PowerState) == 0 {
+		return errors.New("gigahost: powerstate missing from response")
+	}
+
+	var on apiBool
+	if err := unmarshalJSON(f.PowerState, &on); err != nil {
+		// -1 (or any other value) means the API does not know.
+		return nil //nolint:nilerr
+	}
+
+	p.PowerState, p.Known = bool(on), true
 
 	return nil
 }
