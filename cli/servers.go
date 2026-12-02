@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/peterbourgon/ff/v4"
 
@@ -186,7 +187,12 @@ func newServersPowerCmd(c *Context, parent *ff.FlagSet, load func() error) *ff.C
 					return err
 				}
 
-				fmt.Fprintf(c.Out, "power=%v timestamp=%s\n", state.PowerState, state.Timestamp.Format("2006-01-02T15:04:05Z07:00"))
+				power := "unknown"
+				if state.Known {
+					power = strconv.FormatBool(state.PowerState)
+				}
+
+				fmt.Fprintf(c.Out, "power=%s timestamp=%s\n", power, state.Timestamp.Format("2006-01-02T15:04:05Z07:00"))
 
 				return nil
 			},
