@@ -21,18 +21,18 @@ type serversDataSource struct {
 }
 
 type serverModel struct {
-	ID        types.String `tfsdk:"id"`
-	Hostname  types.String `tfsdk:"hostname"`
-	Label     types.String `tfsdk:"label"`
-	Type      types.String `tfsdk:"type"`
-	VPSType   types.String `tfsdk:"vps_type"`
-	Location  types.String `tfsdk:"location"`
-	Cores     types.Int64  `tfsdk:"cores"`
-	RAM       types.Int64  `tfsdk:"ram"`
-	Bandwidth types.Int64  `tfsdk:"bandwidth"`
-	PrimaryIP types.String `tfsdk:"primary_ip"`
-	Status    types.String `tfsdk:"status"`
-	CreatedAt types.Int64  `tfsdk:"created_at"`
+	ID        types.String  `tfsdk:"id"`
+	Hostname  types.String  `tfsdk:"hostname"`
+	Label     types.String  `tfsdk:"label"`
+	Type      types.String  `tfsdk:"type"`
+	VPSType   types.String  `tfsdk:"vps_type"`
+	Location  types.String  `tfsdk:"location"`
+	Cores     types.Int64   `tfsdk:"cores"`
+	RAM       types.Float64 `tfsdk:"ram"`
+	Bandwidth types.Int64   `tfsdk:"bandwidth"`
+	PrimaryIP types.String  `tfsdk:"primary_ip"`
+	Status    types.String  `tfsdk:"status"`
+	CreatedAt types.Int64   `tfsdk:"created_at"`
 }
 
 type serversDataSourceModel struct {
@@ -64,7 +64,7 @@ func (d *serversDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 						"vps_type":   schema.StringAttribute{MarkdownDescription: "Virtualisation type reported by the API.", Computed: true},
 						"location":   schema.StringAttribute{MarkdownDescription: "Datacentre location reported by the API.", Computed: true},
 						"cores":      schema.Int64Attribute{MarkdownDescription: "Virtual CPU cores.", Computed: true},
-						"ram":        schema.Int64Attribute{MarkdownDescription: "Memory in GB.", Computed: true},
+						"ram":        schema.Float64Attribute{MarkdownDescription: "Memory in GB; small products report fractions such as 0.25.", Computed: true},
 						"bandwidth":  schema.Int64Attribute{MarkdownDescription: "Included bandwidth in GB.", Computed: true},
 						"primary_ip": schema.StringAttribute{MarkdownDescription: "Primary IPv4 address.", Computed: true},
 						"status": schema.StringAttribute{
@@ -115,7 +115,7 @@ func (d *serversDataSource) Read(ctx context.Context, _ datasource.ReadRequest, 
 			VPSType:   types.StringValue(s.VPSType),
 			Location:  types.StringValue(s.Location),
 			Cores:     types.Int64Value(int64(s.Cores)),
-			RAM:       types.Int64Value(int64(s.RAM)),
+			RAM:       types.Float64Value(s.RAM),
 			Bandwidth: types.Int64Value(int64(s.Bandwidth)),
 			PrimaryIP: types.StringValue(s.PrimaryIP),
 			Status:    types.StringValue(serverStatusString(&s)),

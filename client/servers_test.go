@@ -2,6 +2,7 @@ package client_test
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"testing"
 	"time"
@@ -86,6 +87,69 @@ func TestServersList(t *testing.T) {
 
 	if s.OS == nil || s.OS.Name != "Ubuntu 18.04 LTS 64-bit" {
 		t.Errorf("OS = %+v", s.OS)
+	}
+}
+
+// One product reporting fractional RAM must not fail the whole list.
+func TestServersListFractionalRAM(t *testing.T) {
+	t.Parallel()
+
+	srv, c := newServerAndClient(t)
+
+	srv.Expect("GET", "/servers").
+		RespondFixture(t, "testdata/servers/list_fractional_ram.json")
+
+	servers, err := c.Servers.List(context.Background())
+	if err != nil {
+		t.Fatalf("Servers.List: %v", err)
+	}
+
+	got := map[string]float64{}
+	for _, s := range servers {
+		got[s.ID] = s.RAM
+	}
+
+	want := map[string]float64{"14666": 64, "4452": 0.25}
+	if !maps.Equal(want, got) {
+		t.Errorf("RAM by ID = %v, want %v", got, want)
+	}
+}
+
+func TestServersPowerState(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name      string
+		body      string
+		wantOn    bool
+		wantKnown bool
+	}{
+		{"meta on", `{"meta":{"status":200,"powerstate":true,"timestamp":1796229987},"data":[]}`, true, true},
+		{"meta off", `{"meta":{"status":200,"powerstate":false,"timestamp":1796229987},"data":[]}`, false, true},
+		{"meta unknown", `{"meta":{"status":200,"powerstate":-1,"timestamp":1796229987},"data":[]}`, false, false},
+		{"top level", `{"meta":{"status":200},"powerstate":"1","timestamp":1796229987}`, true, true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, c := newServerAndClient(t)
+			srv.Expect("GET", "/servers/1/powerstate").Respond(http.StatusOK, tc.body)
+
+			state, err := c.Servers.GetPowerState(context.Background(), "1")
+			if err != nil {
+				t.Fatalf("GetPowerState: %v", err)
+			}
+
+			if state.PowerState != tc.wantOn || state.Known != tc.wantKnown {
+				t.Errorf("got on=%v known=%v, want on=%v known=%v", state.PowerState, state.Known, tc.wantOn, tc.wantKnown)
+			}
+
+			if !state.Timestamp.Equal(time.Unix(1796229987, 0)) {
+				t.Errorf("Timestamp = %v", state.Timestamp)
+			}
+		})
 	}
 }
 

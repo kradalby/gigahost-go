@@ -144,8 +144,9 @@ type Server struct {
 	StatusMethod   string
 	StatusReboot   int
 
-	Cores     int
-	RAM       int
+	Cores int
+	// RAM is in GB; small products report fractions such as 0.25.
+	RAM       float64
 	Bandwidth int
 
 	CreatedAt time.Time
@@ -195,9 +196,9 @@ func (s *Server) UnmarshalJSON(data []byte) error {
 		StatusMethod   string  `json:"srv_status_method"`
 		StatusReboot   apiInt  `json:"srv_status_reboot"`
 
-		Cores     apiInt `json:"srv_cores"`
-		RAM       apiInt `json:"srv_ram"`
-		Bandwidth apiInt `json:"srv_bw"`
+		Cores     apiInt   `json:"srv_cores"`
+		RAM       apiFloat `json:"srv_ram"`
+		Bandwidth apiInt   `json:"srv_bw"`
 
 		CreatedAt apiUnixTime `json:"srv_date_created"`
 
@@ -241,7 +242,7 @@ func (s *Server) UnmarshalJSON(data []byte) error {
 		StatusMethod:     r.StatusMethod,
 		StatusReboot:     int(r.StatusReboot),
 		Cores:            int(r.Cores),
-		RAM:              int(r.RAM),
+		RAM:              float64(r.RAM),
 		Bandwidth:        int(r.Bandwidth),
 		CreatedAt:        time.Time(r.CreatedAt),
 		FeatureReinstall: bool(r.FeatureReinstall),
