@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -1457,10 +1458,10 @@ func (r *serverResource) adoptImported(ctx context.Context, state, plan serverRe
 	// "2", catalog product names like "4GB", and the catalog's own ram_gb are
 	// all GB). ramGB normalizes defensively in case a product type ever reports
 	// MB instead, so adoption does not falsely reject a matching machine.
-	if product.Specs.CPUCores != srv.Cores || product.Specs.RAMGB != ramGB(srv.RAM) {
+	if product.Specs.CPUCores != srv.Cores || float64(product.Specs.RAMGB) != ramGB(srv.RAM) {
 		resp.Diagnostics.AddError(
 			"Imported server does not match configured size",
-			fmt.Sprintf("imported server %s has %d cores / %d GB RAM; config type %q size %q "+
+			fmt.Sprintf("imported server %s has %d cores / %g GB RAM; config type %q size %q "+
 				"resolves to %d cores / %d GB RAM. Adjust type/size to match the live machine "+
 				"(it cannot be resized in place — a change replaces the server).",
 				state.ID.ValueString(), srv.Cores, ramGB(srv.RAM),
@@ -1539,8 +1540,8 @@ func (r *serverResource) adoptImported(ctx context.Context, state, plan serverRe
 // is implausibly large for GB and an exact multiple of 1024 is treated as a
 // mistaken MB report and converted, so size adoption never falsely rejects a
 // matching machine.
-func ramGB(v int) int {
-	if v >= 1024 && v%1024 == 0 {
+func ramGB(v float64) float64 {
+	if v >= 1024 && math.Mod(v, 1024) == 0 {
 		return v / 1024
 	}
 

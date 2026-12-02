@@ -2,6 +2,7 @@ package client_test
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"testing"
 	"time"
@@ -86,6 +87,31 @@ func TestServersList(t *testing.T) {
 
 	if s.OS == nil || s.OS.Name != "Ubuntu 18.04 LTS 64-bit" {
 		t.Errorf("OS = %+v", s.OS)
+	}
+}
+
+// One product reporting fractional RAM must not fail the whole list.
+func TestServersListFractionalRAM(t *testing.T) {
+	t.Parallel()
+
+	srv, c := newServerAndClient(t)
+
+	srv.Expect("GET", "/servers").
+		RespondFixture(t, "testdata/servers/list_fractional_ram.json")
+
+	servers, err := c.Servers.List(context.Background())
+	if err != nil {
+		t.Fatalf("Servers.List: %v", err)
+	}
+
+	got := map[string]float64{}
+	for _, s := range servers {
+		got[s.ID] = s.RAM
+	}
+
+	want := map[string]float64{"14666": 64, "4452": 0.25}
+	if !maps.Equal(want, got) {
+		t.Errorf("RAM by ID = %v, want %v", got, want)
 	}
 }
 

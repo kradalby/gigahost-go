@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json/v2"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -84,10 +85,51 @@ func (i *apiInt) UnmarshalJSON(data []byte) error {
 
 	n, err := strconv.ParseInt(string(trimmed), 10, 64)
 	if err != nil {
-		return fmt.Errorf("gigahost: cannot decode %q as int: %w", string(data), err)
+		// PHP may render a whole number as 64.0; accept that, but never
+		// truncate a real fraction.
+		f, ferr := strconv.ParseFloat(string(trimmed), 64)
+		if ferr != nil || f != math.Trunc(f) || math.Abs(f) >= math.MaxInt64 {
+			return fmt.Errorf("gigahost: cannot decode %q as int: %w", string(data), err)
+		}
+
+		n = int64(f)
 	}
 
 	*i = apiInt(n)
+
+	return nil
+}
+
+// apiFloat is a float64 that accepts either a JSON number or a numeric
+// string. Sizes such as srv_ram arrive as 64, "2" or 0.25 depending on the
+// product.
+type apiFloat float64
+
+// UnmarshalJSON accepts `0.25`, `"0.25"`, `64` or `"64"`.
+func (f *apiFloat) UnmarshalJSON(data []byte) error {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		*f = 0
+
+		return nil
+	}
+
+	if trimmed[0] == '"' && trimmed[len(trimmed)-1] == '"' {
+		trimmed = trimmed[1 : len(trimmed)-1]
+	}
+
+	if len(trimmed) == 0 {
+		*f = 0
+
+		return nil
+	}
+
+	v, err := strconv.ParseFloat(string(trimmed), 64)
+	if err != nil {
+		return fmt.Errorf("gigahost: cannot decode %q as number: %w", string(data), err)
+	}
+
+	*f = apiFloat(v)
 
 	return nil
 }
