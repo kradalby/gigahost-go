@@ -106,7 +106,7 @@ func TestMergeServerIntoResult(t *testing.T) {
 }
 
 func TestRAMGB(t *testing.T) {
-	tests := map[int]int{
+	tests := map[float64]float64{
 		2:     2,    // GB as reported (live)
 		4:     4,    // GB
 		8:     8,    // GB
@@ -115,11 +115,12 @@ func TestRAMGB(t *testing.T) {
 		16384: 16,   // MB -> 16 GB
 		48:    48,   // GB, not a 1024 multiple
 		1500:  1500, // large but not a 1024 multiple: left as-is
+		0.25:  0.25, // fractional GB from a small product (live)
 	}
 
 	for in, want := range tests {
 		if got := ramGB(in); got != want {
-			t.Errorf("ramGB(%d) = %d, want %d", in, got, want)
+			t.Errorf("ramGB(%g) = %g, want %g", in, got, want)
 		}
 	}
 }

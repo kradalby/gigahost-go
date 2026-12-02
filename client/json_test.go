@@ -91,6 +91,9 @@ func TestAPIIntUnmarshal(t *testing.T) {
 		{"null", `null`, 0, false},
 		{"empty", `""`, 0, false},
 		{"invalid", `"abc"`, 0, true},
+		{"whole float", `64.0`, 64, false},
+		{"fraction", `0.25`, 0, true},
+		{"overflow", `1e19`, 0, true},
 	}
 
 	for _, tc := range cases {
@@ -114,6 +117,50 @@ func TestAPIIntUnmarshal(t *testing.T) {
 
 			if int64(got) != tc.want {
 				t.Errorf("got %d, want %d", int64(got), tc.want)
+			}
+		})
+	}
+}
+
+func TestAPIFloatUnmarshal(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		in   string
+		want float64
+		err  bool
+	}{
+		{"fraction", `0.25`, 0.25, false},
+		{"quoted fraction", `"0.5"`, 0.5, false},
+		{"int", `64`, 64, false},
+		{"quoted int", `"2"`, 2, false},
+		{"null", `null`, 0, false},
+		{"empty", `""`, 0, false},
+		{"invalid", `"abc"`, 0, true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var got apiFloat
+
+			err := got.UnmarshalJSON([]byte(tc.in))
+			if tc.err {
+				if err == nil {
+					t.Fatalf("want error, got nil")
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if float64(got) != tc.want {
+				t.Errorf("got %v, want %v", float64(got), tc.want)
 			}
 		})
 	}

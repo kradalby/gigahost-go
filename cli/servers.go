@@ -332,15 +332,15 @@ func serverPowerOp(
 
 // serversRow is the trimmed projection used for table output.
 type serversRow struct {
-	ID        string `cli:"ID"`
-	Hostname  string `cli:"Hostname"`
-	Type      string `cli:"Type"`
-	VPSType   string `cli:"Virt"`
-	Cores     int    `cli:"Cores"`
-	RAM       int    `cli:"RAM (GB)"`
-	Status    string `cli:"Status"`
-	Suspended bool   `cli:"Suspended"`
-	Location  string `cli:"Location"`
+	ID        string  `cli:"ID"`
+	Hostname  string  `cli:"Hostname"`
+	Type      string  `cli:"Type"`
+	VPSType   string  `cli:"Virt"`
+	Cores     int     `cli:"Cores"`
+	RAM       float64 `cli:"RAM (GB)"`
+	Status    string  `cli:"Status"`
+	Suspended bool    `cli:"Suspended"`
+	Location  string  `cli:"Location"`
 }
 
 func statusString(on bool) string {

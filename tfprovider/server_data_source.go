@@ -40,7 +40,7 @@ type singleServerModel struct {
 	VPSType   types.String    `tfsdk:"vps_type"`
 	Location  types.String    `tfsdk:"location"`
 	Cores     types.Int64     `tfsdk:"cores"`
-	RAM       types.Int64     `tfsdk:"ram"`
+	RAM       types.Float64   `tfsdk:"ram"`
 	Bandwidth types.Int64     `tfsdk:"bandwidth"`
 	PrimaryIP types.String    `tfsdk:"primary_ip"`
 	Status    types.String    `tfsdk:"status"`
@@ -89,7 +89,7 @@ func (d *serverDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 			"vps_type":   schema.StringAttribute{MarkdownDescription: "Virtualisation type reported by the API.", Computed: true},
 			"location":   schema.StringAttribute{MarkdownDescription: "Datacentre location reported by the API.", Computed: true},
 			"cores":      schema.Int64Attribute{MarkdownDescription: "Virtual CPU cores.", Computed: true},
-			"ram":        schema.Int64Attribute{MarkdownDescription: "Memory in GB.", Computed: true},
+			"ram":        schema.Float64Attribute{MarkdownDescription: "Memory in GB; small products report fractions such as 0.25.", Computed: true},
 			"bandwidth":  schema.Int64Attribute{MarkdownDescription: "Included bandwidth in GB.", Computed: true},
 			"primary_ip": schema.StringAttribute{MarkdownDescription: "Primary IPv4 address.", Computed: true},
 			"status": schema.StringAttribute{
@@ -194,7 +194,7 @@ func (d *serverDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 		VPSType:   types.StringValue(srv.VPSType),
 		Location:  types.StringValue(srv.Location),
 		Cores:     types.Int64Value(int64(srv.Cores)),
-		RAM:       types.Int64Value(int64(srv.RAM)),
+		RAM:       types.Float64Value(srv.RAM),
 		Bandwidth: types.Int64Value(int64(srv.Bandwidth)),
 		PrimaryIP: types.StringValue(srv.PrimaryIP),
 		Status:    types.StringValue(serverStatusString(srv)),
