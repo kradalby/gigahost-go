@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strconv"
 
 	"github.com/peterbourgon/ff/v4"
@@ -145,7 +146,7 @@ func newServersPowerCmd(c *Context, parent *ff.FlagSet, load func() error) *ff.C
 			Flags: ff.NewFlagSet("on").SetParent(fs),
 			Exec: func(ctx context.Context, args []string) error {
 				return serverPowerOp(ctx, c, load, args, func(client *gigahost.Client, id string) error {
-					return client.Servers.PowerOn(ctx, id)
+					return powerOn(ctx, c, client, id)
 				}, "Powered on")
 			},
 		},
@@ -155,7 +156,12 @@ func newServersPowerCmd(c *Context, parent *ff.FlagSet, load func() error) *ff.C
 			Flags: ff.NewFlagSet("off").SetParent(fs),
 			Exec: func(ctx context.Context, args []string) error {
 				return serverPowerOp(ctx, c, load, args, func(client *gigahost.Client, id string) error {
-					return client.Servers.PowerOff(ctx, id)
+					err := client.Servers.PowerOff(ctx, id)
+					if powerUnsupported(err) {
+						return fmt.Errorf("the API rejects power off (upstream B23); no other call powers a server off: %w", err)
+					}
+
+					return err
 				}, "Powered off")
 			},
 		},
@@ -296,6 +302,43 @@ func resolveServerArg(ctx context.Context, cl *gigahost.Client, ref string) (str
 	}
 
 	return srv.ID, nil
+}
+
+// powerUnsupported reports the 405/400 the API answers on power on/off for
+// both VPS and dedicated servers (upstream B23).
+func powerUnsupported(err error) bool {
+	var apiErr *gigahost.APIError
+
+	return errors.As(err, &apiErr) &&
+		(apiErr.StatusCode == http.StatusMethodNotAllowed || apiErr.StatusCode == http.StatusBadRequest)
+}
+
+// powerOn tries power/on and, while the API rejects it (B23), falls back to
+// reboot, which is the only call that boots a powered-off server. Reboot is
+// used only when the API says the server is off, so a running or unknown
+// server is never rebooted by "power on".
+func powerOn(ctx context.Context, c *Context, client *gigahost.Client, id string) error {
+	err := client.Servers.PowerOn(ctx, id)
+	if !powerUnsupported(err) {
+		return err
+	}
+
+	state, stateErr := client.Servers.GetPowerState(ctx, id)
+
+	switch {
+	case stateErr != nil:
+		return fmt.Errorf("the API rejects power on (upstream B23) and the power state is unreadable (%w); "+
+			"run \"gigahost servers reboot %s\" to boot it: %w", stateErr, id, err)
+	case !state.Known:
+		return fmt.Errorf("the API rejects power on (upstream B23) and reports the power state as unknown; "+
+			"run \"gigahost servers reboot %s\" to boot it: %w", id, err)
+	case state.PowerState:
+		return fmt.Errorf("server %s is already on", id)
+	}
+
+	fmt.Fprintf(c.Err, "power on rejected by the API (upstream B23); server is off, booting it with reboot\n")
+
+	return client.Servers.Reboot(ctx, id)
 }
 
 // serverPowerOp is a tiny helper for the repetitive shape of power

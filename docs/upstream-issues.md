@@ -276,7 +276,7 @@ Legend: ✅ works · ⛔ 403 forbidden · ⏭️ test skipped · 🚧 deferred.
   **Suggestion:** make `specs` authoritative and consistent with the product
   name and addons.
 
-### B23. `GET /servers/{id}/power/{on,off}` returns 405 on a KVM VPS
+### B23. `GET /servers/{id}/power/{on,off}` returns 405 on VPS and dedicated servers
 
 - The docs list all three power endpoints as GET: "`GET /servers/{id}/reboot`",
   "`GET /servers/{id}/power/on`", "`GET /servers/{id}/power/off`". Against a
@@ -287,10 +287,18 @@ Legend: ✅ works · ⛔ 403 forbidden · ⏭️ test skipped · 🚧 deferred.
 - If power on/off is simply not supported for virtual servers ("if supported"
   in the docs), 405 is the wrong signal — it reports the _method_ as wrong
   rather than the operation as unavailable, so a client cannot tell a routing
-  bug from an unsupported product. Not retested on dedicated hardware.
-  **Impact:** `client.Servers.PowerOn`/`PowerOff` and `gigahost servers power
-on|off` fail on a VM; `reboot` works. This is why no Terraform resource
-  exposes power at all — see `terraform-lifecycle.md` §3.3, which specifies one
+  bug from an unsupported product.
+- Retested on dedicated server 14666 (2026-12-02) while it was powered off:
+  `GET .../power/on` answers `405`, `POST .../power/on` a bodyless `400`.
+  `GET .../reboot` answers `200` and boots the server; it is the only call
+  that powers a dedicated server back on. So this is not VM-specific.
+- `GET /servers/{id}/powerstate` reports the state in `meta.powerstate` (with
+  `data: []`), as `true`, `false` or `-1` when the API cannot tell.
+  **Impact:** `client.Servers.PowerOn`/`PowerOff` fail on every server kind;
+  `reboot` works. `gigahost servers power on` therefore falls back to `reboot`
+  when the powerstate endpoint says the server is off, and refuses when it is
+  on or unknown; `power off` has no fallback and says so. This is why no
+  Terraform resource exposes power at all — see `terraform-lifecycle.md` §3.3, which specifies one
   but is unimplemented. **Suggestion:** either accept GET as documented, or
   return a 4xx that names the reason.
 
@@ -328,5 +336,5 @@ on|off` fail on a VM; `reboot` works. This is why no Terraform resource
 | invoices via `/my/invoices`         | client/CLI | replaced by `/billing` | A2     |
 | sub-clients, DPA                    | all        | 🚧 deferred            | A4     |
 | `TestSlugContractCatalog`           | e2e (Go)   | ⚠️ logs collision      | B22    |
-| `PowerOn` / `PowerOff` on a VM      | client/CLI | ❌ 405                 | B23    |
+| `PowerOn` / `PowerOff` (VM + metal) | client/CLI | ❌ 405                 | B23    |
 | `TestAccServerIPv4_deploy`          | Terraform  | ⏭️ gated (billed IP)   | B19    |
