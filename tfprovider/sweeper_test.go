@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 
@@ -122,9 +124,14 @@ func sweepServers(string) error {
 		return err
 	}
 
+	since, err := sweepSince()
+	if err != nil {
+		return err
+	}
+
 	for i := range servers {
 		s := servers[i]
-		if !strings.HasPrefix(s.Label, sweepPrefix) && !strings.HasPrefix(s.Name, sweepPrefix) {
+		if !sweepableServer(s, since) {
 			continue
 		}
 
@@ -134,6 +141,34 @@ func sweepServers(string) error {
 	}
 
 	return nil
+}
+
+// sweepSince reads GIGAHOST_TEST_SWEEP_SINCE (Unix seconds), set by the
+// test-acc app when the run starts.
+func sweepSince() (time.Time, error) {
+	v := os.Getenv("GIGAHOST_TEST_SWEEP_SINCE")
+	if v == "" {
+		return time.Time{}, nil
+	}
+
+	sec, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("GIGAHOST_TEST_SWEEP_SINCE: %w", err)
+	}
+
+	return time.Unix(sec, 0), nil
+}
+
+// sweepableServer reports whether s was created by an acceptance test. Tests
+// deploying without a hostname leave Name equal to the Gigahost-assigned Label,
+// so no prefix marks them; only the run's start time does. Without it, those
+// servers are left alone so a real unnamed server is never cancelled.
+func sweepableServer(s gigahost.Server, since time.Time) bool {
+	if strings.HasPrefix(s.Label, sweepPrefix) || strings.HasPrefix(s.Name, sweepPrefix) {
+		return true
+	}
+
+	return !since.IsZero() && s.Name == s.Label && !s.CreatedAt.Before(since)
 }
 
 func sweepDNSZones(string) error {

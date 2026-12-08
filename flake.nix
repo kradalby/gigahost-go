@@ -184,6 +184,8 @@
               export TF_ACC_PROVIDER_HOST=registry.opentofu.org
               # A failed or interrupted run skips its own destroy; sweep so
               # nothing keeps billing.
+              # Lets the sweeper find unnamed test servers by creation time.
+              export GIGAHOST_TEST_SWEEP_SINCE="$(date +%s)"
               trap 'go test ./tfprovider/ -sweep=all -timeout 20m' EXIT
               go test -v -timeout 30m ./tfprovider/... "$@"
             '';
