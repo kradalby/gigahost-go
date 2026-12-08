@@ -323,9 +323,18 @@ $ go get github.com/kradalby/gigahost-go/client@<commit> && go mod tidy
 
 ## Status
 
-This project is under active development. The API surface covers the full
-[Gigahost API v0](https://gigahost.no/en/api-dokumentasjon). Breaking changes
-may occur before the first tagged release.
+The API surface covers the full
+[Gigahost API v0](https://gigahost.no/en/api-dokumentasjon). The provider is
+released as 0.x: a minor release may break configuration, and the
+[provider changelog](https://github.com/kradalby/terraform-provider-gigahost/blob/main/CHANGELOG.md)
+says how to upgrade. API behavior that the code works around is listed in
+[docs/upstream-issues.md](./docs/upstream-issues.md).
+
+## Contributing
+
+Read [CONTRIBUTING.md](./CONTRIBUTING.md), [AI_POLICY.md](./AI_POLICY.md) and
+the [code of conduct](./CODE_OF_CONDUCT.md). Report vulnerabilities as described
+in [SECURITY.md](./SECURITY.md).
 
 ## License
 
