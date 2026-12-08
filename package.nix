@@ -17,7 +17,7 @@ buildGoModule (finalAttrs: {
   };
   # proxyVendor keeps the replaced ./client module out of the hash, so client
   # edits do not change it. Recompute after go.mod/go.sum changes.
-  vendorHash = "sha256-PqTJRp0iVl11dlyo6iEjNtgPPgFDqXfxGFQ5ra/2iFk=";
+  vendorHash = "sha256-epYiYALRMHE8nr15GDTjp0m70dhTyOq3+y5VxHMcNxA=";
   proxyVendor = true;
   # Nested module: the root ./... cannot build or test it.
   excludedPackages = [ "./client" ];
