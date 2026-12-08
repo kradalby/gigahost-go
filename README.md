@@ -213,7 +213,7 @@ Repeat the matrix and the remaining Terraform acceptance suite three times:
 
 ```console
 $ GIGAHOST_TEST_DEPLOY_TYPE=performance GIGAHOST_TEST_DEPLOY_SIZE=2c-4gb-40gb \
-    GIGAHOST_TEST_ZONE_APEX=test.headscale.no GIGAHOST_TEST_ZONE_NAME=test.headscale.no \
+    GIGAHOST_TEST_ZONE_APEX=gigahost-acc.test \
     direnv exec . nix run .#test-acc-repeat -- --rounds 3 --parallel 4
 ```
 
