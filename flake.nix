@@ -172,6 +172,8 @@
             default = pkgApp common'.package;
 
             test = mkApp "test" "Run the unit tests with -race" ''
+              # -race needs cgo, which mkApp turns off for reproducible builds.
+              export CGO_ENABLED=1 PATH="${pkgs.stdenv.cc}/bin:$PATH"
               go test -race ./... github.com/kradalby/gigahost-go/client/...
             '';
 
