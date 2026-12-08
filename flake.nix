@@ -179,9 +179,12 @@
 
             test-acc = mkApp "test-acc" "Run the provider acceptance tests against the live API" ''
               export TF_ACC=1
-              export TF_ACC_TERRAFORM_PATH="$(command -v tofu)"
+              export TF_ACC_TERRAFORM_PATH="''${TF_ACC_TERRAFORM_PATH:-$(command -v tofu)}"
               export TF_ACC_PROVIDER_NAMESPACE=hashicorp
               export TF_ACC_PROVIDER_HOST=registry.opentofu.org
+              # A failed or interrupted run skips its own destroy; sweep so
+              # nothing keeps billing.
+              trap 'go test ./tfprovider/ -sweep=all -timeout 20m' EXIT
               go test -v -timeout 30m ./tfprovider/... "$@"
             '';
 

@@ -55,7 +55,7 @@ $ gigahost servers reboot web01
 
 The provider is developed against [OpenTofu](https://opentofu.org)
 first, with [Terraform](https://www.terraform.io) compatibility
-maintained in CI. Both speak the same plugin protocol, so the same
+checked before each release. Both speak the same plugin protocol, so the same
 provider binary works unchanged with either CLI.
 
 ```hcl
@@ -289,7 +289,18 @@ $ prek run --all-files
 This module is untagged. The provider ships from
 [kradalby/terraform-provider-gigahost](https://github.com/kradalby/terraform-provider-gigahost),
 which pins a commit of this module, regenerates its docs from the schema here,
-and carries the version tags. Release through that shim:
+and carries the version tags. Release through that shim.
+
+Before every release, run the acceptance tests against a live account. They
+create billed resources, so they do not run in CI. The run sweeps leftovers
+when it exits:
+
+```console
+$ nix run .#test-acc                                    # OpenTofu
+$ TF_ACC_TERRAFORM_PATH=$(command -v terraform) nix run .#test-acc   # Terraform
+```
+
+Then release:
 
 ```console
 $ cd ../terraform-provider-gigahost
