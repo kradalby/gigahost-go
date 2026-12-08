@@ -16,7 +16,7 @@ require (
 	github.com/knadh/koanf/providers/env/v2 v2.0.2
 	github.com/knadh/koanf/providers/file v1.2.1
 	github.com/knadh/koanf/v2 v2.4.1
-	github.com/kradalby/gigahost-go/client v0.0.0-20261014193815-527bb0ec582f
+	github.com/kradalby/gigahost-go/client v0.0.0-20261208094519-00c17ce4abbb
 	github.com/peterbourgon/ff/v4 v4.0.0-beta.1
 	github.com/tailscale/hujson v0.0.0-20261128205455-cb690bbf4833
 	github.com/zalando/go-keyring v0.2.8
