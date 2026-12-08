@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an idea
+title: "[Feature] <title>"
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: Use case
+      description: What problem does it solve?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Description
+      description: What new or changed behavior do you want? Name the Gigahost API endpoints if you know them.
+    validations:
+      required: true
+  - type: checkboxes
+    attributes:
+      label: Contribution
+      options:
+        - label: I can contribute this feature
+          required: false
