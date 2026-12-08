@@ -29,7 +29,7 @@ buildGoModule (finalAttrs: {
   meta = {
     description = "Go API client and CLI for gigahost.no";
     homepage = "https://github.com/kradalby/gigahost-go";
-    license = lib.licenses.bsd3;
+    license = lib.licenses.eupl12;
     mainProgram = "gigahost";
   };
 })
