@@ -327,6 +327,28 @@ Legend: ✅ works · ⛔ 403 forbidden · ⏭️ test skipped · 🚧 deferred.
   all three nameservers serve it, so callers that need a short TTL use 1.
   **Ask:** what is the expected time for a change to reach all nameservers?
 
+### B26. Pending snapshots disappear without a failure state
+
+- `POST /servers/{id}/snapshot` is accepted and the snapshot shows as pending,
+  then drops from the list with no error status (live 2026-10-05 and
+  2026-12-08, every attempt). **Impact:** `gigahost_server_snapshot` create has
+  never passed live; the provider reports the drop as an error.
+  **Ask:** why do snapshots fail, and can failure be exposed as a status?
+
+### B27. In-place reinstall never leaves install state
+
+- Reinstall is accepted and the OS ID changes, but `StatusInstall` stays true
+  for over 20 minutes (live 2026-10-05 and 2026-12-08, every attempt).
+  **Impact:** OS changes on an existing `gigahost_server` time out.
+  **Ask:** is reinstall expected to finish, and what signals completion?
+
+### B28. Zone creation is refused when another account owns the parent domain
+
+- `POST /dns/zones` for `x.test.example` returns 400 "Another account has the
+  zone example" even when this account already owns `test.example`
+  (live 2026-12-08). Acceptance tests now use an apex under a reserved TLD.
+  **Ask:** is the parent-owner check meant to ignore zones the caller owns?
+
 ## C. Test-skip ledger
 
 | Item                                | Layer      | Status                 | Reason |
