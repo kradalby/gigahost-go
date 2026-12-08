@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Gigahost API or account problems
+    url: https://gigahost.no/
+    about: Problems with the Gigahost service itself go to Gigahost support.
+  - name: Provider documentation
+    url: https://registry.terraform.io/providers/kradalby/gigahost/latest/docs
+    about: Resource and data source reference.

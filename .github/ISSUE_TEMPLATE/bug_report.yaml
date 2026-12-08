@@ -1,0 +1,53 @@
+name: Bug
+description: Something in the client, CLI or Terraform provider is broken
+title: "[Bug] <title>"
+labels: ["bug", "needs triage"]
+body:
+  - type: checkboxes
+    attributes:
+      label: Is there an existing issue for this?
+      options:
+        - label: I have searched the existing issues
+          required: true
+  - type: dropdown
+    attributes:
+      label: Component
+      options:
+        - Terraform / OpenTofu provider
+        - CLI
+        - Go client
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Current behavior
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: For the provider, include a minimal configuration.
+      render: hcl
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Environment
+      value: |
+        - Provider or CLI version / commit:
+        - OpenTofu or Terraform version:
+        - OS:
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Debug output
+      description: |
+        For the provider, run with `TF_LOG=DEBUG`. Remove your API token,
+        passwords and IP addresses you do not want public.
