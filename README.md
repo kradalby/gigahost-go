@@ -1,6 +1,6 @@
 # gigahost-go
 
-[![License: BSD-3-Clause](https://img.shields.io/badge/License-BSD--3--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause)
+[![License: EUPL-1.2](https://img.shields.io/badge/License-EUPL--1.2-blue.svg)](LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/kradalby/gigahost-go.svg)](https://pkg.go.dev/github.com/kradalby/gigahost-go)
 
 Go API client, CLI, and Terraform provider for
@@ -329,4 +329,4 @@ may occur before the first tagged release.
 
 ## License
 
-BSD-3-Clause. See [LICENSE](./LICENSE).
+EUPL-1.2. See [LICENSE](LICENSE).
