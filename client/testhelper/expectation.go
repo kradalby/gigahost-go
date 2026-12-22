@@ -200,10 +200,7 @@ func (e *Expectation) match(r *http.Request, body []byte) error {
 		}
 
 		if !deepEqualJSON(wantAny, gotAny) {
-			wantBytes, _ := json.Marshal(wantAny)
-			gotBytes, _ := json.Marshal(gotAny)
-
-			return fmt.Errorf("body mismatch:\n  want=%s\n  got =%s", wantBytes, gotBytes)
+			return fmt.Errorf("body mismatch:\n  want=%s\n  got =%s", e.expectJSON, truncate(body))
 		}
 	}
 
