@@ -404,7 +404,12 @@ func accMatrixAPI(t *testing.T, baseURL, dir string, keep func() bool) (string, 
 			Passed   bool   `json:"passed"`
 			Retained bool   `json:"retained"`
 		}{t.Name(), serverID, !t.Failed(), keep() && !cancelled.Load() && serverID != ""}
-		body, _ := json.Marshal(result)
+
+		body, err := json.Marshal(result)
+		if err != nil {
+			t.Errorf("marshal matrix result: %v", err)
+		}
+
 		write("share/result.json", body)
 		recorder.event("case_finished", result)
 		t.Logf("matrix_result: %s", body)
