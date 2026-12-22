@@ -1,15 +1,18 @@
 package tfprovider
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	gigahost "github.com/kradalby/gigahost-go/client"
@@ -21,8 +24,8 @@ var (
 	_ resource.ResourceWithImportState = (*serverRDNSResource)(nil)
 )
 
-// serverRDNSResource manages the reverse-DNS entry for an IPv4
-// address or IPv6 subnet owned by a server.
+// serverRDNSResource manages the reverse-DNS entry for an IPv4 or
+// IPv6 address or IPv6 subnet owned by a server.
 type serverRDNSResource struct {
 	client *gigahost.Client
 }
@@ -31,6 +34,7 @@ type serverRDNSModel struct {
 	ID       types.String `tfsdk:"id"`
 	ServerID types.String `tfsdk:"server_id"`
 	IPID     types.String `tfsdk:"ip_id"`
+	Version  types.String `tfsdk:"version"`
 	SubnetID types.String `tfsdk:"subnet_id"`
 	DNS      types.String `tfsdk:"dns"`
 }
@@ -46,12 +50,12 @@ func (r *serverRDNSResource) Metadata(_ context.Context, req resource.MetadataRe
 // Schema returns the Terraform schema.
 func (r *serverRDNSResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Sets the reverse DNS (rDNS) entry for a server IPv4 address " +
+		MarkdownDescription: "Sets the reverse DNS (rDNS) entry for a server IPv4 or IPv6 address " +
 			"or delegates rDNS for an IPv6 subnet. Provide exactly one of `ip_id` or " +
 			"`subnet_id`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				MarkdownDescription: "Composite identifier `<server_id>/<ip_id or subnet_id>`.",
+				MarkdownDescription: "Composite identifier `<server_id>/<ip_id or subnet_id>`, with `/ipv6` appended for the IPv6 address of an `ip_id`.",
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
@@ -61,9 +65,27 @@ func (r *serverRDNSResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"ip_id": schema.StringAttribute{
-				MarkdownDescription: "IPv4 address ID (set this or `subnet_id`).",
+				MarkdownDescription: "Address ID (set this or `subnet_id`). Pick its IPv4 or IPv6 address with `version`.",
 				Optional:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"version": schema.StringAttribute{
+				MarkdownDescription: "Which address of `ip_id` to set: `ipv4` (default) or `ipv6`. " +
+					"An IPv4 address and its IPv6 sibling share one `ip_id`.",
+				Optional: true,
+				Validators: []validator.String{
+					stringvalidator.OneOf("ipv4", "ipv6"),
+					stringvalidator.ConflictsWith(path.MatchRoot("subnet_id")),
+				},
+				// Unset means ipv4, so null to "ipv4" targets the same address.
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(
+					func(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+						resp.RequiresReplace = req.PlanValue.IsUnknown() ||
+							cmp.Or(req.StateValue.ValueString(), "ipv4") != cmp.Or(req.PlanValue.ValueString(), "ipv4")
+					},
+					"Changing which address of `ip_id` is set requires replacement.",
+					"Changing which address of `ip_id` is set requires replacement.",
+				)},
 			},
 			"subnet_id": schema.StringAttribute{
 				MarkdownDescription: "IPv6 subnet ID (set this or `ip_id`).",
@@ -111,6 +133,7 @@ func (r *serverRDNSResource) Create(ctx context.Context, req resource.CreateRequ
 
 	if err := r.client.Servers.UpdateReverse(ctx, plan.ServerID.ValueString(), gigahost.UpdateReverseRequest{
 		IPID:     plan.IPID.ValueString(),
+		Version:  plan.Version.ValueString(),
 		SubnetID: plan.SubnetID.ValueString(),
 		DNS:      plan.DNS.ValueString(),
 	}); err != nil {
@@ -122,6 +145,8 @@ func (r *serverRDNSResource) Create(ctx context.Context, req resource.CreateRequ
 	key := plan.IPID.ValueString()
 	if key == "" {
 		key = plan.SubnetID.ValueString()
+	} else if plan.Version.ValueString() == "ipv6" {
+		key += "/ipv6"
 	}
 
 	plan.ID = types.StringValue(plan.ServerID.ValueString() + "/" + key)
@@ -152,9 +177,10 @@ func (r *serverRDNSResource) Read(ctx context.Context, req resource.ReadRequest,
 	}
 
 	if ipID := state.IPID.ValueString(); ipID != "" {
+		version := cmp.Or(state.Version.ValueString(), "ipv4")
 		for _, ip := range srv.IPs {
-			// The primary IPv6 entry shares this ip_id and carries no IPv4 reverse.
-			if ip.ID == ipID && ip.Version != "ipv6" {
+			// An IPv4 address and its IPv6 sibling share this ip_id.
+			if ip.ID == ipID && ip.Version == version {
 				state.DNS = types.StringValue(ip.Reverse)
 
 				resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
@@ -196,6 +222,7 @@ func (r *serverRDNSResource) Update(ctx context.Context, req resource.UpdateRequ
 
 	if err := r.client.Servers.UpdateReverse(ctx, plan.ServerID.ValueString(), gigahost.UpdateReverseRequest{
 		IPID:     plan.IPID.ValueString(),
+		Version:  plan.Version.ValueString(),
 		SubnetID: plan.SubnetID.ValueString(),
 		DNS:      plan.DNS.ValueString(),
 	}); err != nil {
@@ -219,6 +246,7 @@ func (r *serverRDNSResource) Delete(ctx context.Context, req resource.DeleteRequ
 
 	if err := r.client.Servers.UpdateReverse(ctx, state.ServerID.ValueString(), gigahost.UpdateReverseRequest{
 		IPID:     state.IPID.ValueString(),
+		Version:  state.Version.ValueString(),
 		SubnetID: state.SubnetID.ValueString(),
 		DNS:      "",
 	}); err != nil {
@@ -227,9 +255,12 @@ func (r *serverRDNSResource) Delete(ctx context.Context, req resource.DeleteRequ
 	}
 }
 
-// ImportState accepts `<server_id>/<ip_id-or-subnet_id>`.
+// ImportState accepts `<server_id>/<ip_id-or-subnet_id>`, or
+// `<server_id>/<ip_id>/ipv6` for the IPv6 address of an ip_id.
 func (r *serverRDNSResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	parts, err := parseImportID(req.ID, "server_id", "ip_or_subnet_id")
+	importID, isV6 := strings.CutSuffix(req.ID, "/ipv6")
+
+	parts, err := parseImportID(importID, "server_id", "ip_or_subnet_id")
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid import ID", err.Error())
 
@@ -248,17 +279,21 @@ func (r *serverRDNSResource) ImportState(ctx context.Context, req resource.Impor
 
 	// Classify candidateID: ip_id or subnet_id.
 	for _, ip := range srv.IPs {
-		if ip.ID == candidateID {
+		if ip.ID == candidateID && (!isV6 || ip.Version == "ipv6") {
 			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("server_id"), serverID)...)
 			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("ip_id"), candidateID)...)
-			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), serverID+"/"+candidateID)...)
+			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+
+			if isV6 {
+				resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("version"), "ipv6")...)
+			}
 
 			return
 		}
 	}
 
 	for _, ip := range srv.IPs {
-		if ip.SubnetID == candidateID {
+		if ip.SubnetID == candidateID && !isV6 {
 			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("server_id"), serverID)...)
 			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("subnet_id"), candidateID)...)
 			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), serverID+"/"+candidateID)...)
