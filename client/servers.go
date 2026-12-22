@@ -59,10 +59,12 @@ func (o *ServerOS) UnmarshalJSON(data []byte) error {
 
 // ServerIP is one IP address assigned to a server.
 type ServerIP struct {
-	ID         string
-	SubnetID   string
-	Version    string
-	Address    string
+	ID       string
+	SubnetID string
+	Version  string
+	Address  string
+	// Reverse is this entry's own rDNS: an IPv6 entry carries it in
+	// ip_reverse_v6, not ip_reverse.
 	Reverse    string
 	TrafficSum int64
 	PacketsSum int64
@@ -81,6 +83,7 @@ func (ip *ServerIP) UnmarshalJSON(data []byte) error {
 		Version    string  `json:"ip_v4v6"`
 		Address    string  `json:"ip_address"`
 		Reverse    string  `json:"ip_reverse"`
+		ReverseV6  string  `json:"ip_reverse_v6"`
 		TrafficSum apiInt  `json:"ip_traffic_sum"`
 		PacketsSum apiInt  `json:"ip_pkts_sum"`
 		Nullroute  apiBool `json:"ip_nullroute"`
@@ -93,6 +96,10 @@ func (ip *ServerIP) UnmarshalJSON(data []byte) error {
 	var r raw
 	if err := unmarshalJSON(data, &r); err != nil {
 		return err
+	}
+
+	if r.Version == "ipv6" {
+		r.Reverse = r.ReverseV6
 	}
 
 	*ip = ServerIP{
