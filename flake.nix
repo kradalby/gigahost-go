@@ -32,6 +32,11 @@
         package = callApp pkgs;
         # Archived evidence: its .go copies are not part of the module.
         excludeSrc = [ ./docs ];
+        prettier = true;
+        treefmtExtra.settings.global.excludes = [
+          "docs/**"
+          "**/testdata/**"
+        ];
         # The root go.mod replaces the client module with ./client.
         extraSrc = [ ./client/go.mod ];
       };
