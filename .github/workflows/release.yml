@@ -49,7 +49,7 @@ jobs:
         uses: NixOS/nix-installer-action@v1.1.0
 
       - name: Setup Nix cache (hestia)
-        uses: Mic92/hestia@v3.1.0
+        uses: Mic92/hestia@v3.2.0
 
       - name: goreleaser
         env:
